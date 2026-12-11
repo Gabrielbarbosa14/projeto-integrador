@@ -25,14 +25,23 @@ const getMe = asyncHandler((req, res) => {
 
 const updateMe = asyncHandler((req, res) => {
   const body = req.body || {};
-  const allowedFields = new Set(["nome", "email"]);
+  const allowedFields = new Set([
+    "nome",
+    "email",
+    "curso",
+    "turma",
+    "matricula",
+  ]);
   const fields = Object.keys(body);
 
   if (
     fields.length === 0 ||
     fields.some((field) => !allowedFields.has(field))
   ) {
-    throw createError("Informe somente nome e/ou email para atualizar.", 400);
+    throw createError(
+      "Informe somente nome, email, curso, turma ou matrícula para atualizar.",
+      400,
+    );
   }
 
   if (
@@ -51,6 +60,23 @@ const updateMe = asyncHandler((req, res) => {
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim()))
   ) {
     throw createError("Informe um email válido.", 400);
+  }
+
+  for (const [field, max] of [
+    ["curso", 150],
+    ["turma", 50],
+    ["matricula", 50],
+  ]) {
+    if (body[field] !== undefined && body[field] !== null) {
+      if (typeof body[field] !== "string" || body[field].trim().length > max) {
+        throw createError(
+          `${field[0].toUpperCase()}${field.slice(1)} deve ter no máximo ${max} caracteres.`,
+          400,
+        );
+      }
+
+      body[field] = body[field].trim();
+    }
   }
 
   let user;

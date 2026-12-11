@@ -6,6 +6,8 @@ process.env.JWT_SECRET = "test-secret-with-at-least-thirty-two-bytes";
 
 const app = require("../src/app");
 const db = require("../src/config/database");
+const usuarioModel = require("../src/models/usuario");
+const moderacaoService = require("../src/services/moderacaoService");
 
 let server;
 let baseUrl;
@@ -54,11 +56,21 @@ test("expõe autenticação, perfil e projetos com autorização", async () => {
       nome: "Aluna Senac",
       email: "aluna@exemplo.com",
       senha: "senha-segura-123",
+      tipo: "aluno",
+      curso: "Técnico em Informática para Internet",
+      turma: "TI-2026",
+      matricula: "2026001",
     },
   });
   assert.equal(registration.status, 201);
   assert.equal(registration.body.user.email, "aluna@exemplo.com");
-  assert.equal(typeof registration.body.token, "string");
+  assert.equal(registration.body.user.tipo, "aluno");
+  assert.equal(
+    registration.body.user.curso,
+    "Técnico em Informática para Internet",
+  );
+  assert.equal(registration.body.user.turma, "TI-2026");
+  assert.equal(registration.body.user.matricula, "2026001");
 
   const login = await request("/api/auth/login", {
     method: "POST",
@@ -79,10 +91,18 @@ test("expõe autenticação, perfil e projetos com autorização", async () => {
   const profileUpdate = await request("/api/usuarios/me", {
     method: "PUT",
     token: login.body.token,
-    body: { nome: "Aluna Atualizada" },
+    body: {
+      nome: "Aluna Atualizada",
+      curso: "Desenvolvimento de Sistemas",
+      turma: "DS-2026",
+      matricula: "2026999",
+    },
   });
   assert.equal(profileUpdate.status, 200);
   assert.equal(profileUpdate.body.usuario.nome, "Aluna Atualizada");
+  assert.equal(profileUpdate.body.usuario.curso, "Desenvolvimento de Sistemas");
+  assert.equal(profileUpdate.body.usuario.turma, "DS-2026");
+  assert.equal(profileUpdate.body.usuario.matricula, "2026999");
 
   const project = await request("/api/projetos", {
     method: "POST",
@@ -96,6 +116,15 @@ test("expõe autenticação, perfil e projetos com autorização", async () => {
   });
   assert.equal(project.status, 201);
   assert.equal(project.body.projeto.usuario_id, profile.body.usuario.id);
+  assert.equal(project.body.projeto.estado_moderacao, "pendente");
+
+  const administrator = usuarioModel.create({
+    nome: "Administrador do Teste",
+    email: "admin@exemplo.com",
+    senhaHash: "hash-admin",
+    tipo: "administrador",
+  });
+  moderacaoService.approveProject(project.body.projeto.id, administrator.id);
 
   const privateProject = await request("/api/projetos", {
     method: "POST",
@@ -111,16 +140,16 @@ test("expõe autenticação, perfil e projetos com autorização", async () => {
   const publicProjects = await request("/api/projetos");
   assert.deepEqual(
     publicProjects.body.projetos.map((item) => item.nome),
-    ["Projeto Público"]
+    ["Projeto Público"],
   );
   assert.equal(
     (await request(`/api/projetos/${privateProject.body.projeto.id}`)).status,
-    404
+    404,
   );
 
   const ownedPrivateProject = await request(
     `/api/projetos/${privateProject.body.projeto.id}`,
-    { token: login.body.token }
+    { token: login.body.token },
   );
   assert.equal(ownedPrivateProject.status, 200);
 
@@ -138,7 +167,7 @@ test("expõe autenticação, perfil e projetos com autorização", async () => {
       method: "PUT",
       token: otherRegistration.body.token,
       body: { nome: "Alteração não autorizada" },
-    }
+    },
   );
   assert.equal(forbiddenUpdate.status, 403);
 
@@ -160,6 +189,6 @@ test("expõe autenticação, perfil e projetos com autorização", async () => {
   assert.equal(deletedAccount.status, 200);
   assert.equal(
     (await request(`/api/projetos/${project.body.projeto.id}`)).status,
-    404
+    404,
   );
 });

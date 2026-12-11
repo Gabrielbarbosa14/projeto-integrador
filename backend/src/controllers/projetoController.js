@@ -2,9 +2,17 @@ const projetoService = require("../services/projetoService");
 const asyncHandler = require("../utils/asyncHandler");
 
 const listPublic = asyncHandler((req, res) => {
+  const result = projetoService.listPublicProjects(req.query || {});
+
+  if (Array.isArray(result)) {
+    res.status(200).json({ ok: true, projetos: result });
+    return;
+  }
+
   res.status(200).json({
     ok: true,
-    projetos: projetoService.listPublicProjects(),
+    projetos: result.projetos,
+    paginacao: result.paginacao,
   });
 });
 
@@ -18,10 +26,7 @@ const listMine = asyncHandler((req, res) => {
 const findById = asyncHandler((req, res) => {
   res.status(200).json({
     ok: true,
-    projeto: projetoService.findProjectByIdForUser(
-      req.params.id,
-      req.user?.id
-    ),
+    projeto: projetoService.findProjectByIdForUser(req.params.id, req.user?.id),
   });
 });
 
@@ -42,7 +47,7 @@ const update = asyncHandler((req, res) => {
   const project = projetoService.updateProject(
     req.params.id,
     req.user.id,
-    req.body || {}
+    req.body || {},
   );
 
   res.status(200).json({
